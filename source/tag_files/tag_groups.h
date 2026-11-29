@@ -35,7 +35,13 @@ enum tag_field_type
 
 /* ---------- macros */
 
+#if defined(HALO_CUSTOM_EDITION) && !defined(HALO_ADDRESS_TRANSLATED) && !defined(HALO_64BIT)
+/* port: an element of a block in range, read in place (tag_block_element_fast,
+below); anything else, the call */
+#define TAG_BLOCK_GET_ELEMENT(block_address, index, type) ((type *)tag_block_element_fast((block_address), (index), sizeof(type)))
+#else
 #define TAG_BLOCK_GET_ELEMENT(block_address, index, type) ((type *)tag_block_get_element_with_size((block_address), (index), sizeof(type)))
+#endif
 
 /* ---------- structures */
 
@@ -145,10 +151,31 @@ long verify_tag_reference(struct tag_reference const *reference);
 void *tag_empty_data(void);
 void *tag_data_get_pointer(struct tag_data const *data, long offset, long size);
 void *tag_block_get_element_with_size(struct tag_block const *block, long index, long element_size);
+#if defined(HALO_CUSTOM_EDITION) && !defined(HALO_ADDRESS_TRANSLATED) && !defined(HALO_64BIT)
+extern boolean cache_file_is_ce;
+
+/* port: the profile of a 32-bit console put the call itself high (a block's
+elements are read in loops over a structure bsp's surfaces, clusters and
+portals, thousands a frame). A block in range of a map that is not a Custom
+Edition one, of the element size the block says, is read here with the same
+address the call gives; anything else goes to the call, with its asserts and
+its empty data */
+static inline void *tag_block_element_fast(struct tag_block const *block, long index, long element_size)
+{
+	if (!cache_file_is_ce && block && index >= 0 && index < block->count && block->address &&
+		(!block->definition || block->definition->element_size == element_size))
+	{
+		return (void *)((byte *)block->address + index * element_size);
+	}
+
+	return tag_block_get_element_with_size(block, index, element_size);
+}
+#endif
 
 /* ---------- prototypes/CACHE_FILES.C */
 
 long tag_loaded(long group_tag, const char *name);
+long tag_loaded_near(long group_tag, const char *name, long hint_index);
 
 void *tag_get(long group_tag, long tag_index);
 
@@ -157,4 +184,3 @@ void *tag_get(long group_tag, long tag_index);
 /* ---------- public code */
 
 #endif // __TAG_GROUPS_H
-long tag_loaded_near(long group_tag, const char *name, long hint_index);
