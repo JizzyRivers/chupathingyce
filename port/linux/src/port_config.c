@@ -135,8 +135,10 @@ Elsewhere 512 keeps the latency low. */
 had it: its DirectSound filtered every 3D voice through its HRTFs, on TV
 stereo too (DirectSoundUseFullHRTF). Surround output ignores it. A
 console's build keeps it off: the original Xbox has its own hardware path,
-and the others have not been tried with it. */
-#ifdef HALO_CONSOLE
+and the others have not been tried with it. The Steam Link's too: it plays to
+a TV, and the rendering is a third of its mixer's time (about a millisecond
+of a 36 ms frame; settings can turn it on for headphones). */
+#if defined(HALO_CONSOLE) || defined(HALO_STEAMLINK)
 #define DEFAULT_AUDIO_HRTF "\"off\""
 #else
 #define DEFAULT_AUDIO_HRTF "\"on\""
