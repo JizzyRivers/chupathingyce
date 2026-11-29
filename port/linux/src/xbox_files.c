@@ -541,6 +541,28 @@ void platform_save_drive_folder(const char *folder)
 	snprintf(save_drive_folder, sizeof(save_drive_folder), "%s", folder ? folder : "");
 }
 
+#ifdef HALO_STEAMLINK
+/* the file's name when a path is the checkpoint the game reverts to:
+z:\savegame.bin (or savegame-<window>.bin, window_save_path), the file alone;
+else NULL */
+static const char *checkpoint_name(const char *path)
+{
+	unsigned long length;
+
+	if ((path[0] | 0x20) != 'z' || path[1] != ':')
+		return NULL;
+	path += 2;
+	while (*path == '\\' || *path == '/')
+		path++;
+	if (strncasecmp(path, "savegame", 8))
+		return NULL;
+	length = strlen(path);
+	if (length < 12 || strcasecmp(path + length - 4, ".bin") || strpbrk(path, "\\/"))
+		return NULL;
+	return path;
+}
+#endif
+
 void platform_translate_path(const char *xbox_path, char *host_path, unsigned long host_path_size)
 {
 	char resolved[1024];
@@ -559,6 +581,21 @@ void platform_translate_path(const char *xbox_path, char *host_path, unsigned lo
 		snprintf(host_path, host_path_size, "%s/%s", platform_folder(_port_folder_logs), log_name);
 		return;
 	}
+#ifdef HALO_STEAMLINK
+	/* the Steam Link's checkpoint, the game state (3.4 MB) written whole at
+	each one, is in memory (/tmp is RAM on the box, and gone at a restart, as
+	the Xbox's z: was for it): the USB stick took the writes at a hitch of
+	over 100 ms each. The rest of z: stays where it is. */
+	{
+		const char *checkpoint = checkpoint_name(cursor);
+
+		if (checkpoint)
+		{
+			snprintf(host_path, host_path_size, "/tmp/chupathingyce-%s", checkpoint);
+			return;
+		}
+	}
+#endif
 	if (save_name)
 	{
 		snprintf(host_path, host_path_size, "%s/%s", platform_save_root(), save_name);
